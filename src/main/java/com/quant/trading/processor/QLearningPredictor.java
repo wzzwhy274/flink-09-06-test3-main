@@ -130,6 +130,9 @@ public class QLearningPredictor extends KeyedProcessFunction<String, WindowFeatu
         // 验证当前预测
         features.validatePrediction();
         
+        // 详细日志输出
+        printDetailedLog(features, predictedAction, history);
+        
         // 更新价格状态
         if (features.getAvgTradePrice() != null) {
             lastPriceState.update(features.getAvgTradePrice());
@@ -195,6 +198,73 @@ public class QLearningPredictor extends KeyedProcessFunction<String, WindowFeatu
     }
     
     /**
+     * 打印详细日志
+     */
+    private void printDetailedLog(WindowFeatures features, int predictedAction, List<WindowFeatures> history) throws Exception {
+        // 获取Q表状态用于显示
+        QTable qTable = qTableState.value();
+        if (qTable == null) {
+            qTable = new QTable(NUM_FEATURES, NUM_ACTIONS);
+        }
+        
+        StringBuilder log = new StringBuilder();
+        log.append("\n========================================\n");
+        
+        // 窗口时间
+        log.append("【窗口时间】start=").append(features.getWindowStartFormatted())
+           .append(", end=").append(features.getWindowEndFormatted()).append("\n");
+        
+        // 数据统计
+        log.append("【数据统计】委托数 = ").append(features.getOrderCount())
+           .append(", 成交数 = ").append(features.getTradeCount()).append("\n");
+        
+        // 股票代码
+        log.append("【股票代码】exchangeCode=").append(features.getSymbol()).append("\n");
+        
+        // 窗口特征
+        log.append("【窗口特征】")
+           .append("总委托数 = ").append(features.getTotalOrderVolume())
+           .append(", 买/卖委托比例 = ").append(String.format("%.2f", features.getBuySellRatio()))
+           .append(", 平均委托价格 = ").append(String.format("%.2f", features.getAvgOrderPrice()))
+           .append(", 委托量波动率 = ").append(String.format("%.4f", features.getOrderVolumeStdDev()))
+           .append(", 总成交量 = ").append(features.getTotalTradeVolume())
+           .append(", 总成交金额 = ").append(String.format("%.2f", features.getTotalTradeAmount()))
+           .append(", 平均成交价格 = ").append(String.format("%.2f", features.getAvgTradePrice()))
+           .append(", 成交笔数 = ").append(features.getTradeCount())
+           .append(", 委托成交率 = ").append(String.format("%.2f", features.getOrderFillRate()))
+           .append(", 价格滑点 = ").append(String.format("%.4f", features.getPriceSlippage()))
+           .append(", 委托-成交时延 = ").append(String.format("%.2f", features.getAvgOrderTradeDelay())).append("s\n");
+        
+        // Q表特征状态
+        double[] featureVector = features.getFeatureVector();
+        int[] bins = qTable.discretizeFeatures(featureVector);
+        double[] qValues = qTable.getQValues(featureVector);
+        log.append("【Q表状态】")
+           .append("特征分箱 = [").append(bins[0]).append(",").append(bins[1]).append("]")
+           .append(", Q值 = [UP:").append(String.format("%.3f", qValues[0]))
+           .append(", DOWN:").append(String.format("%.3f", qValues[1]))
+           .append(", FLAT:").append(String.format("%.3f", qValues[2])).append("]")
+           .append(", 历史窗口数 = ").append(history.size()).append("\n");
+        
+        // 预测结果
+        log.append("【预测结果】")
+           .append("动作 = ").append(predictedAction)
+           .append(", 趋势 = ").append(features.getPredictedTrend()).append("\n");
+        
+        // 预测验证
+        if (features.getActualTrend() != null) {
+            log.append("【预测验证】")
+               .append("实际趋势 = ").append(features.getActualTrend())
+               .append(", 预测正确 = ").append(features.getIsPredictionCorrect())
+               .append(", 奖励 = ").append(features.getIsPredictionCorrect() ? "1.0" : "-1.0").append("\n");
+        }
+        
+        log.append("========================================");
+        
+        System.out.println(log.toString());
+    }
+    
+    /**
      * 动作转换为字符串
      */
     private String actionToString(int action) {
@@ -256,7 +326,12 @@ public class QLearningPredictor extends KeyedProcessFunction<String, WindowFeatu
             return bestAction;
         }
         
-        private int[] discretizeFeatures(double[] features) {
+        public double[] getQValues(double[] features) {
+            int[] bins = discretizeFeatures(features);
+            return qValues[bins[0]][bins[1]].clone();
+        }
+        
+        public int[] discretizeFeatures(double[] features) {
             int[] bins = new int[2]; // 简化：只使用前两个特征
             bins[0] = Math.min((int) (Math.abs(features[0]) * 2), numFeatureBins - 1);
             bins[1] = Math.min((int) (Math.abs(features[1]) * 2), numFeatureBins - 1);

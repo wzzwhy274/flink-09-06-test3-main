@@ -61,6 +61,8 @@ mvn clean package
 
 # 运行系统
 java -jar target/flink-quant-trading-1.0.0.jar
+
+java -jar target/flink-quant-trading-1.0.0.jar kafka 192.168.56.151:9092
 ```
 
 #### 方式二：使用批处理脚本运行（Windows）

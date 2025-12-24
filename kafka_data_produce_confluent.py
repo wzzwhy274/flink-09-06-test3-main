@@ -64,22 +64,48 @@ class FileToKafkaSender:
                 # 解析CSV行
                 row_data = [field.strip() for field in line.split(',')]
                 
+                # 验证数据有效性：检查日期字段（第二列）是否有效
+                if len(row_data) >= 2:
+                    date_field = row_data[1]
+                    # 跳过日期字段为空、为"0"或长度不是8的数据行
+                    if not date_field or date_field == "0" or len(date_field) != 8:
+                        logger.warning(f"跳过无效数据行（日期字段无效）: {line}")
+                        continue
+                    
+                    # 验证日期格式是否正确
+                    try:
+                        year = int(date_field[0:4])
+                        month = int(date_field[4:6])
+                        day = int(date_field[6:8])
+                        if year < 2000 or year > 2100 or month < 1 or month > 12 or day < 1 or day > 31:
+                            logger.warning(f"跳过无效数据行（日期超出范围）: {line}")
+                            continue
+                    except (ValueError, IndexError):
+                        logger.warning(f"跳过无效数据行（日期格式错误）: {line}")
+                        continue
+                
                 # 确保行数据长度与字段名长度匹配
                 if len(row_data) >= len(fieldname):
                     # 创建字典，处理空字段
                     row = {}
                     for i, field in enumerate(fieldname):
                         value = row_data[i] if i < len(row_data) else ""
-                        # 对于空字段，根据字段类型设置默认值
-                        if not value:
+                        # 对于空字段或无效字段，根据字段类型设置默认值
+                        if not value or value == "0" and field in ['orderId', 'exchangeOrderId', 'tradeId']:
                             if field in ['tradeCode', 'orderCode']:
-                                value = row_data[0] if row_data else "000000"  # 使用股票代码作为默认值
+                                # 使用第一个字段（股票代码）作为默认值
+                                value = row_data[0] if row_data and row_data[0] else "000000"
                             elif field == 'bsFlag':
                                 value = "B"  # 默认买入
                             elif field in ['tradePrice', 'orderPrice']:
                                 value = "0"  # 默认价格
                             elif field in ['tradeVolume', 'orderQuantity']:
                                 value = "0"  # 默认数量
+                            elif field in ['orderId', 'exchangeOrderId', 'tradeId', 'askOrderId', 'bidOrderId']:
+                                # 为ID字段生成唯一值：股票代码_时间_行号
+                                stock_code = row_data[0] if row_data and row_data[0] else "000000"
+                                time_str = row_data[2] if len(row_data) > 2 and row_data[2] else "000000"
+                                value = f"{stock_code}_{time_str}_{i}"
                             else:
                                 value = ""  # 其他字段保持空
                         row[field] = value

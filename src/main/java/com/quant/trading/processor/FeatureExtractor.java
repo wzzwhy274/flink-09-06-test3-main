@@ -36,28 +36,19 @@ public class FeatureExtractor implements CoGroupFunction<OrderRequest, TradeExec
             tradeList.add(trade);
         }
         
-        // 调试输出
-        System.out.println("窗口触发: 委托数=" + orderList.size() + ", 成交数=" + tradeList.size());
-        
         if (orderList.isEmpty() && tradeList.isEmpty()) {
-            System.out.println("窗口为空，跳过");
             return;
         }
         
         // 确定股票代码
         String symbol = determineSymbol(orderList, tradeList);
         if (symbol == null) {
-            System.out.println("无法确定股票代码，跳过");
             return;
         }
-        
-        System.out.println("处理股票: " + symbol);
         
         // 从数据中获取事件时间窗口
         LocalDateTime windowStart = determineWindowStart(orderList, tradeList);
         LocalDateTime windowEnd = determineWindowEnd(orderList, tradeList);
-        
-        System.out.println("窗口时间: " + windowStart + " ~ " + windowEnd);
         
         // 创建窗口特征对象，使用数据本身的事件时间
         WindowFeatures features = new WindowFeatures(symbol, windowStart, windowEnd);

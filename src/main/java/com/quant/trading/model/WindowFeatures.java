@@ -2,6 +2,7 @@ package com.quant.trading.model;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 /**
  * 窗口特征数据模型
@@ -103,6 +104,65 @@ public class WindowFeatures implements Serializable {
     
     public Double getReward() { return reward; }
     public void setReward(Double reward) { this.reward = reward; }
+    
+    /**
+     * 获取格式化的窗口开始时间
+     */
+    public String getWindowStartFormatted() {
+        if (windowStart == null) return "未知时间";
+        return windowStart.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    }
+    
+    /**
+     * 获取格式化的窗口结束时间
+     */
+    public String getWindowEndFormatted() {
+        if (windowEnd == null) return "未知时间";
+        return windowEnd.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    }
+    
+    /**
+     * 获取委托数量（兼容性方法）
+     */
+    public Integer getOrderCount() {
+        return totalOrderCount;
+    }
+    
+    /**
+     * 获取成交数量（兼容性方法）
+     */
+    public Integer getTradeCount() {
+        return totalTradeCount;
+    }
+    
+    /**
+     * 获取总委托量（兼容性方法）
+     */
+    public Integer getTotalOrderVolume() {
+        return totalOrderCount; // 简化处理，实际应该是委托量而不是委托数
+    }
+    
+    /**
+     * 获取买卖委托比例
+     */
+    public Double getBuySellRatio() {
+        if (sellOrderRatio == null || sellOrderRatio == 0) return 1.0;
+        return (buyOrderRatio != null ? buyOrderRatio : 0.0) / sellOrderRatio;
+    }
+    
+    /**
+     * 获取委托量标准差（兼容性方法）
+     */
+    public Double getOrderVolumeStdDev() {
+        return orderVolumeVolatility;
+    }
+    
+    /**
+     * 获取平均委托成交时延（兼容性方法）
+     */
+    public Double getAvgOrderTradeDelay() {
+        return avgOrderTradeLatency;
+    }
     
     /**
      * 获取特征向量（用于机器学习）

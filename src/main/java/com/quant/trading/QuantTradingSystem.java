@@ -49,8 +49,7 @@ public class QuantTradingSystem {
         // Q-learning预测
         DataStream<WindowFeatures> predictionStream = applyQLearningPrediction(featuresStream, config);
         
-        // 输出预测结果
-        predictionStream.print("预测结果");
+        // 预测结果已在QLearningPredictor中详细输出，这里不再重复打印
         
         // 离线存储
         predictionStream.addSink(new OfflineStorageManager(config));

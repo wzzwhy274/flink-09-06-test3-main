@@ -118,6 +118,27 @@ public class TradeExecution implements Serializable {
      */
     public long getEventTimestamp() {
         try {
+            // 验证rawDate是否有效（不为空、不为"0"、长度为8）
+            if (rawDate == null || rawDate.isEmpty() || "0".equals(rawDate) || rawDate.length() != 8) {
+                System.err.println("无效的日期字段: rawDate=" + rawDate + ", 使用当前时间");
+                return System.currentTimeMillis();
+            }
+            
+            // 验证日期格式是否正确（yyyyMMdd）
+            try {
+                int year = Integer.parseInt(rawDate.substring(0, 4));
+                int month = Integer.parseInt(rawDate.substring(4, 6));
+                int day = Integer.parseInt(rawDate.substring(6, 8));
+                
+                if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+                    System.err.println("日期字段超出有效范围: rawDate=" + rawDate + ", 使用当前时间");
+                    return System.currentTimeMillis();
+                }
+            } catch (Exception e) {
+                System.err.println("日期字段格式错误: rawDate=" + rawDate + ", 使用当前时间");
+                return System.currentTimeMillis();
+            }
+            
             // 分析rawTime格式：92501610 是 HHmmssff 格式
             String normalizedTime = normalizeTimeString(rawTime);
             String dateTimeStr = rawDate + normalizedTime;
